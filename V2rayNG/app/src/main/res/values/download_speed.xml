@@ -1,0 +1,7 @@
+<resources>
+    <string name="download_test_all">Download speed: all visible servers</string>
+    <string name="download_test_selected">Download speed: selected server</string>
+    <string name="download_test_title">Download speed (up to 5 MB per server)</string>
+    <string name="download_test_failed">Failed or unsupported</string>
+    <string name="download_test_close">Close</string>
+</resources>

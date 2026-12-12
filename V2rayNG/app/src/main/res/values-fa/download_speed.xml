@@ -1,0 +1,7 @@
+<resources>
+    <string name="download_test_all">تست سرعت دانلود همه سرورهای نمایش‌داده‌شده</string>
+    <string name="download_test_selected">تست سرعت دانلود سرور انتخاب‌شده</string>
+    <string name="download_test_title">سرعت دانلود (حداکثر ۵ مگابایت برای هر سرور)</string>
+    <string name="download_test_failed">ناموفق یا پشتیبانی‌نشده</string>
+    <string name="download_test_close">بستن</string>
+</resources>
