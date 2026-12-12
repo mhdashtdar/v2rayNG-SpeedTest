@@ -23,29 +23,50 @@ internal object DownloadSpeedProbe {
         if (!active()) return@withLock -1L
         try {
             val profile = MmkvManager.decodeServerConfig(guid) ?: return@withLock -1L
-            // Arbitrary custom routing and policy groups require a dedicated probe builder.
-            if (profile.configType in setOf(EConfigType.CUSTOM, EConfigType.POLICYGROUP)) return@withLock -1L
+            // Policy groups still require a dedicated probe builder.
+            if (profile.configType == EConfigType.POLICYGROUP) return@withLock -1L
             val result = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
             if (!result.status) return@withLock -1L
             val config = JsonUtil.parseString(result.content) ?: return@withLock -1L
             val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
-            val outbound = config.getAsJsonArray("outbounds")?.firstOrNull()?.asJsonObject ?: return@withLock -1L
-            val tag = outbound.get("tag")?.asString ?: return@withLock -1L
-            if (outbound.get("protocol")?.asString in listOf("freedom", "blackhole", "dns")) return@withLock -1L
+            val outbounds = config.getAsJsonArray("outbounds") ?: return@withLock -1L
+            val proxyProtocols = setOf("vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard", "hysteria", "hysteria2")
+            val candidates = outbounds.filter { it.isJsonObject }.map { it.asJsonObject }
+                .filter { it.get("protocol")?.asString in proxyProtocols }
+            // Prefer the conventional proxy tag; never guess among multiple unnamed proxies.
+            val outbound = if (profile.configType == EConfigType.CUSTOM) {
+                candidates.singleOrNull { it.get("tag")?.asString == "proxy" }
+                    ?: candidates.singleOrNull() ?: return@withLock -1L
+            } else {
+                outbounds.firstOrNull()?.asJsonObject ?: return@withLock -1L
+            }
+            if (outbound.get("protocol")?.asString !in proxyProtocols) return@withLock -1L
+            val tag = outbound.get("tag")?.asString?.takeIf { it.isNotBlank() }
+                ?: "download-probe-out-${java.util.UUID.randomUUID()}".also { outbound.addProperty("tag", it) }
+            if (outbounds.count { it.isJsonObject && it.asJsonObject.get("tag")?.asString == tag } != 1) return@withLock -1L
+            val inboundTag = "download-probe-${java.util.UUID.randomUUID()}"
+            // Do not start the user's original listeners or API services.
+            config.remove("api")
+            config.remove("metrics")
+            config.remove("reverse")
             config.add("inbounds", JsonArray().apply { add(JsonObject().apply {
                 addProperty("listen", "127.0.0.1")
                 addProperty("port", port)
                 addProperty("protocol", "http")
-                addProperty("tag", "download-probe")
+                addProperty("tag", inboundTag)
                 add("settings", JsonObject())
             }) })
-            config.add("routing", JsonObject().apply {
-                add("rules", JsonArray().apply { add(JsonObject().apply {
+            val routing = config.get("routing")?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject()
+            val previousRules = routing.get("rules")?.takeIf { it.isJsonArray }?.asJsonArray
+            routing.add("rules", JsonArray().apply {
+                add(JsonObject().apply {
                     addProperty("type", "field")
-                    add("inboundTag", JsonArray().apply { add("download-probe") })
+                    add("inboundTag", JsonArray().apply { add(inboundTag) })
                     addProperty("outboundTag", tag)
-                }) })
+                })
+                previousRules?.forEach { add(it) }
             })
+            config.add("routing", routing)
             val core = CoreNativeManager.newCoreController(object : CoreCallbackHandler {
                 override fun startup() = 0L
                 override fun shutdown() = 0L
