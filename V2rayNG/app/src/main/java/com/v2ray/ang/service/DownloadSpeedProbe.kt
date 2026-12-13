@@ -22,7 +22,7 @@ internal object DownloadSpeedProbe {
     suspend fun measure(context: Context, guid: String, progress: (Int) -> Unit = {}, active: () -> Boolean): Long = lock.withLock {
         if (!active()) return@withLock -1L
         try {
-            val LIMIT = (MmkvManager.decodeSettingsString("speed_test_mb")?.toIntOrNull() ?: 5).coerceIn(1, 50) * 1_000_000
+            val LIMIT = (MmkvManager.decodeSettingsString("speed_test_mb")?.toIntOrNull() ?: 5).coerceIn(1, 100) * 1_000_000
             val profile = MmkvManager.decodeServerConfig(guid) ?: return@withLock -1L
             // Policy groups still require a dedicated probe builder.
             if (profile.configType == EConfigType.POLICYGROUP) return@withLock -1L

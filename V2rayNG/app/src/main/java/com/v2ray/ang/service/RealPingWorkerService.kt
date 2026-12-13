@@ -73,9 +73,18 @@ class RealPingWorkerService(
                         if (!tcpOk || !delayOk || !scope.isActive) -1L else {
                             stage("Download")
                             var last = -1
-                            DownloadSpeedProbe.measure(context, guid, progress = { percent ->
-                                if (percent != last) { last = percent; stage("Download", percent) }
-                            }) { scope.isActive }
+                            val retries = (com.v2ray.ang.handler.MmkvManager.decodeSettingsString("speed_test_retries")?.toIntOrNull() ?: 0).coerceIn(0, 2)
+                            var measured = -1L
+                            for (attempt in 0..retries) {
+                                if (!scope.isActive) break
+                                last = -1
+                                stage("Download", 0)
+                                measured = DownloadSpeedProbe.measure(context, guid, progress = { percent ->
+                                    if (percent != last) { last = percent; stage("Download", percent) }
+                                }) { scope.isActive }
+                                if (measured > 0) break
+                            }
+                            measured
                         }
                     } else if (onlyTcp) startTcping(guid) else startRealPing(guid)
                     if (scope.isActive) {

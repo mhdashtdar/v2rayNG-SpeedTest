@@ -97,6 +97,14 @@ fun SettingsScreen(
 
     var speedMb by rememberMmkvString("speed_test_mb", "5")
     var speedUrl by rememberMmkvString("speed_test_url", "https://speed.cloudflare.com/__down?bytes={bytes}")
+    val speedServers = linkedMapOf(
+        "Cloudflare" to "https://speed.cloudflare.com/__down?bytes={bytes}",
+        "Hetzner (Germany)" to "https://fsn1-speed.hetzner.com/100MB.bin",
+        "OVHcloud (France)" to "https://proof.ovh.net/files/100Mb.dat",
+        "Leaseweb (Netherlands)" to "https://mirror.nl.leaseweb.net/speedtest/100mb.bin"
+    )
+    var customSpeedUrl by rememberMmkvString("speed_test_custom_url", "")
+    var speedRetries by rememberMmkvString("speed_test_retries", "0")
     var speedExpanded by rememberSaveable { mutableStateOf(true) }
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, false)
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
@@ -229,9 +237,17 @@ fun SettingsScreen(
             if (speedExpanded) {
                 androidx.compose.material3.Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Column {
-                SettingsListItem(title = "Test volume", entries = listOf("1 MB", "5 MB", "10 MB", "25 MB", "50 MB"), values = listOf("1", "5", "10", "25", "50"), selectedValue = speedMb, onSelected = { speedMb = it })
-                SettingsEditItem(title = "HTTPS test URL ({bytes} = volume)", value = speedUrl, onValueChanged = { speedUrl = it })
-                androidx.compose.material3.Text("Auto: TCP → Real Delay → Download → Connect", modifier = Modifier.padding(12.dp))
+                SettingsListItem(title = "Test volume", entries = listOf("1 MB", "2 MB", "5 MB", "10 MB", "20 MB", "25 MB", "50 MB", "100 MB"), values = listOf("1", "2", "5", "10", "20", "25", "50", "100"), selectedValue = speedMb, onSelected = { speedMb = it })
+                SettingsListItem(title = "Test server", entries = speedServers.keys.toList() + "Custom URL", values = speedServers.values.toList() + "custom", selectedValue = if (speedUrl in speedServers.values) speedUrl else "custom", onSelected = { selected ->
+                    if (selected == "custom") speedUrl = customSpeedUrl else {
+                        if (speedUrl !in speedServers.values) customSpeedUrl = speedUrl
+                        speedUrl = selected
+                    }
+                })
+                if (speedUrl !in speedServers.values) {
+                    SettingsEditItem(title = "HTTPS test URL ({bytes} = volume)", value = speedUrl, onValueChanged = { speedUrl = it; customSpeedUrl = it })
+                }
+                SettingsListItem(title = "Retry failed downloads", entries = listOf("Off", "1 retry", "2 retries"), values = listOf("0", "1", "2"), selectedValue = speedRetries, onSelected = { speedRetries = it })
                 }
                 }
             }
