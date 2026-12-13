@@ -47,6 +47,7 @@ class RealPingWorkerService(
     private val guids: List<String>,
     private val onlyTcp: Boolean = false,
     private val downloadSpeed: Boolean = false,
+    private val autoDownload: Boolean = false,
     private val onEvent: (RealPingEvent) -> Unit = {}
 ) {
     private val job = SupervisorJob()
@@ -63,7 +64,10 @@ class RealPingWorkerService(
             scope.launch {
                 runningCount.incrementAndGet()
                 try {
-                    val result = if (downloadSpeed) DownloadSpeedProbe.measure(context, guid) { scope.isActive } else if (onlyTcp) startTcping(guid) else startRealPing(guid)
+                    val result = if (downloadSpeed) {
+                        if (autoDownload && (startTcping(guid) < 0 || !scope.isActive || startRealPing(guid) < 0)) -1L
+                        else DownloadSpeedProbe.measure(context, guid) { scope.isActive }
+                    } else if (onlyTcp) startTcping(guid) else startRealPing(guid)
                     if (scope.isActive) {
                         onEvent(RealPingEvent.Result(guid, result))
                     }
@@ -151,6 +155,18 @@ class RealPingWorkerService(
             return tcpTime
         }
 
+        if (config.configType == EConfigType.CUSTOM) {
+            return try {
+                val raw = MmkvManager.decodeServerRaw(guid) ?: return retFailure
+                val out = com.google.gson.JsonParser.parseString(raw).asJsonObject.getAsJsonArray("outbounds")
+                val candidates = out.map { it.asJsonObject }.filter { it.get("protocol")?.asString in setOf("vless", "vmess", "trojan", "shadowsocks", "socks", "http") }
+                val chosen = candidates.singleOrNull { it.get("tag")?.asString == "proxy" } ?: candidates.singleOrNull() ?: return retFailure
+                val settings = chosen.getAsJsonObject("settings")
+                val endpoints = settings.getAsJsonArray("vnext") ?: settings.getAsJsonArray("servers") ?: return retFailure
+                val endpoint = endpoints.singleOrNull()?.asJsonObject ?: return retFailure
+                SpeedtestManager.socketConnectTime(endpoint.get("address").asString, endpoint.get("port").asInt, 5000)
+            } catch (_: Exception) { retFailure }
+        }
         return retFailure
     }
 }

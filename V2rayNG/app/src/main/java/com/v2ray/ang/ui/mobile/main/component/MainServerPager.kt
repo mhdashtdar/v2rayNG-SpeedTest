@@ -70,6 +70,8 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.abs
 
+private val LocalTestState = androidx.compose.runtime.compositionLocalOf { com.v2ray.ang.ui.mobile.main.MainUiState() }
+
 internal data class ServerRowUiModel(
     val guid: String,
     val profile: ProfileItem,
@@ -176,6 +178,8 @@ fun GroupPagerPage(
         )
     }
 
+    val testState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    androidx.compose.runtime.CompositionLocalProvider(LocalTestState provides testState) {
     ServerListPage(
         rows = groupState.rows,
         selectedGuid = selectedGuid,
@@ -189,6 +193,7 @@ fun GroupPagerPage(
         },
         contentPadding = contentPadding
     )
+    }
 }
 
 private class ServerRowActions(
@@ -462,6 +467,10 @@ private fun ServerListItem(
                     }
                 }
             }
+            val testState = LocalTestState.current
+            val speed = testState.speedResults[row.guid]
+            if (speed != null) Text(if (speed < 0) "Failed / skipped" else "%.2f Mbps".format(speed / 1000.0), style = MaterialTheme.typography.bodySmall)
+            if (row.guid in testState.testPending) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (row.subscriptionBadge.isNotBlank()) {

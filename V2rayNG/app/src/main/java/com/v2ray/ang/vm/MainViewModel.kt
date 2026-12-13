@@ -257,6 +257,7 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigSuccess -> {
                 val request = testRequests.bulk?.takeIf { it.id == event.requestId } ?: return
+                _uiState.update { it.copy(testPending = it.testPending - event.result.guid) }
                 if (event.result.downloadSpeed) {
                     _uiState.update { it.copy(speedResults = it.speedResults + (event.result.guid to event.result.delayMillis)) }
                 } else queueTestResult(event.result, request)
@@ -390,6 +391,9 @@ class MainViewModel(
             MainAction.RefreshGroups -> setupGroupTab(forceRefresh = true)
             MainAction.TestAllServers -> testAllRealPing(true)
             MainAction.TestRealAllServers -> testAllRealPing()
+            MainAction.StopTests -> cancelAllPing()
+            MainAction.AutoDownloadConnect -> testDownload(false, true)
+            MainAction.ConsumeAutoConnect -> _uiState.update { it.copy(autoConnectGuid = null) }
             MainAction.TestDownloadAll -> testDownload(false)
             MainAction.TestDownloadSelected -> testDownload(true)
             MainAction.CloseDownloadResults -> { cancelAllPing(); _uiState.update { it.copy(showSpeedResults = false) } }
@@ -824,7 +828,13 @@ class MainViewModel(
         } else {
             listOf(uiState.value.selectedGroupId)
         }
-        subs.forEach { sortByTestResultsForSub(it) }
+        val state = uiState.value
+        subs.forEach { sub ->
+            if (state.speedSort) {
+                val sorted = MmkvManager.decodeServerList(sub).sortedByDescending { state.speedResults[it]?.takeIf { speed -> speed > 0 } ?: Long.MIN_VALUE }
+                MmkvManager.encodeServerList(sorted.toMutableList(), sub)
+            } else sortByTestResultsForSub(sub)
+        }
     }
 
     fun subscriptionIdChanged(id: String) {
@@ -935,6 +945,8 @@ class MainViewModel(
 
     // ---------- Testing ----------
     fun cancelAllPing() {
+        autoDownload = false
+        _uiState.update { it.copy(testPending = emptySet(), autoConnectGuid = null) }
         bulkTestJob?.cancel()
         bulkTestJob = null
         testRequests.cancelBulk()
@@ -954,17 +966,20 @@ class MainViewModel(
         }
     }
 
-    private fun testDownload(selectedOnly: Boolean) {
+    private var autoDownload = false
+
+    private fun testDownload(selectedOnly: Boolean, auto: Boolean = false) {
         if (uiState.value.isRunning) return
         val servers = currentServers().filter { !selectedOnly || it.guid == uiState.value.selectedGuid }
         if (servers.isEmpty()) return
         cancelAllPing()
+        autoDownload = auto
         val request = testRequests.beginBulk(uiState.value.selectedGroupId)
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing,
             speedResults = emptyMap(), speedNames = servers.associate { server -> server.guid to server.profile.remarks },
-            showSpeedResults = true) }
+            showSpeedResults = false, speedSort = true, testPending = servers.map { it.guid }.toSet()) }
         sendMsg2TestService(TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START,
-            serverGuids = servers.map { it.guid }, downloadSpeed = true), request.id)
+            serverGuids = servers.map { it.guid }, downloadSpeed = true, autoDownload = auto), request.id)
     }
 
     fun testAllRealPing(onlyTcp: Boolean = false) {
@@ -996,7 +1011,7 @@ class MainViewModel(
         )
         _uiState.update {
             it.copy(
-                isTesting = true,
+                isTesting = true, speedSort = false, testPending = serverGuids.toSet(),
                 status = MainStatus.Testing
             )
         }
@@ -1031,7 +1046,14 @@ class MainViewModel(
 
     private fun onTestsFinished(requestId: String) {
         if (testRequests.completeBulk(requestId) == null) return
+        val best = if (autoDownload && !uiState.value.isRunning) uiState.value.speedResults.entries.filter { it.value > 0 }.maxByOrNull { it.value }?.key else null
+        autoDownload = false
+        _uiState.update { it.copy(testPending = emptySet()) }
         resetTestStatus()
+        if (best != null) {
+            updateSelectedGuid(best)
+            _uiState.update { it.copy(autoConnectGuid = best) }
+        }
         viewModelScope.launch(ioDispatcher) {
             cacheMutex.withLock { groupDataCache.clear() }
             reloadAllGroups(_uiState.value.groups.map { it.id })

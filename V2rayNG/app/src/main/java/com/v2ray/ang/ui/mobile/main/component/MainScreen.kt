@@ -55,6 +55,12 @@ fun MainScreen(
     onNavigate: (MainDestination) -> Unit,
 ) {
     val uiState by mainViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.autoConnectGuid) {
+        if (uiState.autoConnectGuid != null) {
+            onAction(MainAction.ConsumeAutoConnect)
+            if (!uiState.isRunning) onAction(MainAction.ToggleService)
+        }
+    }
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
@@ -229,6 +235,13 @@ fun MainScreen(
                                 end = innerPadding.calculateEndPadding(layoutDirection)
                             )
                     ) {
+                        androidx.compose.foundation.layout.Row {
+                            TextButton(onClick = { onAction(MainAction.TestRealAllServers) }, enabled = !uiState.isTesting) { Text("Delay") }
+                            TextButton(onClick = { onAction(MainAction.TestDownloadAll) }, enabled = !uiState.isTesting && !isRunning) { Text("Download") }
+                            TextButton(onClick = { onAction(MainAction.AutoDownloadConnect) }, enabled = !uiState.isTesting && !isRunning) { Text("Auto") }
+                            TextButton(onClick = { onAction(MainAction.StopTests) }, enabled = uiState.isTesting) { Text("Stop") }
+                            TextButton(onClick = { onAction(MainAction.SortByTestResults) }, enabled = !uiState.isTesting) { Text("Sort") }
+                        }
                         if (groups.size > 1) {
                             GroupTabBar(
                                 groups = groups,

@@ -18,10 +18,11 @@ import kotlinx.coroutines.sync.withLock
 /** Returns kilobits/sec, or -1 on failure. Never falls back to a direct HTTP request. */
 internal object DownloadSpeedProbe {
     private val lock = Mutex()
-    private const val LIMIT = 5_000_000
+    private const val DEFAULT_URL = "https://speed.cloudflare.com/__down?bytes={bytes}"
     suspend fun measure(context: Context, guid: String, active: () -> Boolean): Long = lock.withLock {
         if (!active()) return@withLock -1L
         try {
+            val LIMIT = (MmkvManager.decodeSettingsString("speed_test_mb")?.toIntOrNull() ?: 5).coerceIn(1, 50) * 1_000_000
             val profile = MmkvManager.decodeServerConfig(guid) ?: return@withLock -1L
             // Policy groups still require a dedicated probe builder.
             if (profile.configType == EConfigType.POLICYGROUP) return@withLock -1L
@@ -76,10 +77,10 @@ internal object DownloadSpeedProbe {
                 core.startLoop(config.toString(), 0)
                 if (!core.isRunning || !active()) return@withLock -1L
                 val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port))
-                val connection = URL("https://speed.cloudflare.com/__down?bytes=$LIMIT").openConnection(proxy) as HttpsURLConnection
+                val connection = URL((MmkvManager.decodeSettingsString("speed_test_url")?.takeIf { it.isNotBlank() } ?: DEFAULT_URL).replace("{bytes}", LIMIT.toString())).openConnection(proxy) as HttpsURLConnection
                 try {
-                    connection.connectTimeout = 5000
-                    connection.readTimeout = 1000
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 5000
                     connection.instanceFollowRedirects = false
                     connection.useCaches = false
                     connection.setRequestProperty("Accept-Encoding", "identity")
@@ -88,7 +89,7 @@ internal object DownloadSpeedProbe {
                     var bytes = 0L
                     connection.inputStream.use { input ->
                         val buffer = ByteArray(16384)
-                        while (active() && bytes < LIMIT && SystemClock.elapsedRealtime() - start < 5000) {
+                        while (active() && bytes < LIMIT && SystemClock.elapsedRealtime() - start < 30000) {
                             val count = try { input.read(buffer, 0, minOf(buffer.size.toLong(), LIMIT - bytes).toInt()) }
                             catch (_: SocketTimeoutException) { break }
                             if (count < 0) break

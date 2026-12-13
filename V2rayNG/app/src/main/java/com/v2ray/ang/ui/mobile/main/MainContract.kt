@@ -34,7 +34,10 @@ data class MainUiState(
     val shareQRCodeBitmap: Bitmap? = null,
     val speedResults: Map<String, Long> = emptyMap(),
     val speedNames: Map<String, String> = emptyMap(),
-    val showSpeedResults: Boolean = false
+    val showSpeedResults: Boolean = false,
+    val autoConnectGuid: String? = null,
+    val speedSort: Boolean = false,
+    val testPending: Set<String> = emptySet()
 )
 
 /**
@@ -47,6 +50,9 @@ sealed interface MainAction {
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+    data object StopTests : MainAction
+    data object AutoDownloadConnect : MainAction
+    data object ConsumeAutoConnect : MainAction
     data object TestDownloadAll : MainAction
     data object TestDownloadSelected : MainAction
     data object CloseDownloadResults : MainAction
