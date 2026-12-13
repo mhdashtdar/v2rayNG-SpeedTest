@@ -1,5 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -401,6 +403,10 @@ private fun ServerListItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+            .border(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
             .height(IntrinsicSize.Min)
             .semantics {
                 if (selectedStateDescription != null) {
@@ -469,8 +475,17 @@ private fun ServerListItem(
             }
             val testState = LocalTestState.current
             val speed = testState.speedResults[row.guid]
-            if (speed != null) Text(if (speed < 0) "Failed / skipped" else "%.2f Mbps".format(speed / 1000.0), style = MaterialTheme.typography.bodySmall)
-            if (row.guid in testState.testPending) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (speed != null) Text(if (speed < 0) "Failed / skipped" else "%.2f Mbps".format(speed / 1000.0), style = MaterialTheme.typography.titleMedium, color = if (speed < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            val percent = testState.probeProgress[row.guid]
+            if (row.guid in testState.testPending) {
+                if (percent != null) {
+                    androidx.compose.material3.LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    Text("$percent%", style = MaterialTheme.typography.labelSmall)
+                } else androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else if (speed != null && speed > 0 && percent != null) {
+                androidx.compose.material3.LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth(), color = colorPing)
+                Text("Done · $percent% of volume", style = MaterialTheme.typography.labelSmall)
+            }
             Spacer(modifier = Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (row.subscriptionBadge.isNotBlank()) {

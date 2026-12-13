@@ -265,7 +265,11 @@ class MainViewModel(
 
             is MainServiceEvent.MeasureConfigNotify -> {
                 if (event.requestId == testRequests.bulk?.id) {
-                    _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
+                    val parts = event.progress.split('|')
+                    if (parts.size == 4 && parts[0] == "probe") {
+                        val percent = parts[3].toIntOrNull() ?: 0
+                        _uiState.update { it.copy(probeStage = parts[2], probeProgress = it.probeProgress + (parts[1] to percent)) }
+                    } else _uiState.update { it.copy(status = MainStatus.TestProgress(event.progress)) }
                 }
             }
 
@@ -977,7 +981,7 @@ class MainViewModel(
         val request = testRequests.beginBulk(uiState.value.selectedGroupId)
         _uiState.update { it.copy(isTesting = true, status = MainStatus.Testing,
             speedResults = emptyMap(), speedNames = servers.associate { server -> server.guid to server.profile.remarks },
-            showSpeedResults = false, speedSort = true, testPending = servers.map { it.guid }.toSet()) }
+            showSpeedResults = false, speedSort = true, autoMode = auto, probeProgress = emptyMap(), probeStage = "", testPending = servers.map { it.guid }.toSet()) }
         sendMsg2TestService(TestServiceMessage(AppConfig.MSG_MEASURE_CONFIG_START,
             serverGuids = servers.map { it.guid }, downloadSpeed = true, autoDownload = auto), request.id)
     }
@@ -1011,7 +1015,7 @@ class MainViewModel(
         )
         _uiState.update {
             it.copy(
-                isTesting = true, speedSort = false, testPending = serverGuids.toSet(),
+                isTesting = true, speedSort = false, autoMode = false, probeProgress = emptyMap(), probeStage = "Real Delay", testPending = serverGuids.toSet(),
                 status = MainStatus.Testing
             )
         }

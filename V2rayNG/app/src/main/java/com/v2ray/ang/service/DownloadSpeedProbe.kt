@@ -19,7 +19,7 @@ import kotlinx.coroutines.sync.withLock
 internal object DownloadSpeedProbe {
     private val lock = Mutex()
     private const val DEFAULT_URL = "https://speed.cloudflare.com/__down?bytes={bytes}"
-    suspend fun measure(context: Context, guid: String, active: () -> Boolean): Long = lock.withLock {
+    suspend fun measure(context: Context, guid: String, progress: (Int) -> Unit = {}, active: () -> Boolean): Long = lock.withLock {
         if (!active()) return@withLock -1L
         try {
             val LIMIT = (MmkvManager.decodeSettingsString("speed_test_mb")?.toIntOrNull() ?: 5).coerceIn(1, 50) * 1_000_000
@@ -94,6 +94,7 @@ internal object DownloadSpeedProbe {
                             catch (_: SocketTimeoutException) { break }
                             if (count < 0) break
                             bytes += count
+                            progress((bytes * 100 / LIMIT).toInt().coerceIn(0, 100))
                         }
                     }
                     if (!active() || bytes == 0L) -1L else bytes * 8 / (SystemClock.elapsedRealtime() - start).coerceAtLeast(1)

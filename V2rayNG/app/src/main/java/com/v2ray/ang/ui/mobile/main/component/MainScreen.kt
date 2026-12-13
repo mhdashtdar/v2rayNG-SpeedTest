@@ -235,13 +235,7 @@ fun MainScreen(
                                 end = innerPadding.calculateEndPadding(layoutDirection)
                             )
                     ) {
-                        androidx.compose.foundation.layout.Row {
-                            TextButton(onClick = { onAction(MainAction.TestRealAllServers) }, enabled = !uiState.isTesting) { Text("Delay") }
-                            TextButton(onClick = { onAction(MainAction.TestDownloadAll) }, enabled = !uiState.isTesting && !isRunning) { Text("Download") }
-                            TextButton(onClick = { onAction(MainAction.AutoDownloadConnect) }, enabled = !uiState.isTesting && !isRunning) { Text("Auto") }
-                            TextButton(onClick = { onAction(MainAction.StopTests) }, enabled = uiState.isTesting) { Text("Stop") }
-                            TextButton(onClick = { onAction(MainAction.SortByTestResults) }, enabled = !uiState.isTesting) { Text("Sort") }
-                        }
+                        SpeedToolbar(uiState, onAction)
                         if (groups.size > 1) {
                             GroupTabBar(
                                 groups = groups,

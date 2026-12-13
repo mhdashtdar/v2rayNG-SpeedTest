@@ -65,8 +65,18 @@ class RealPingWorkerService(
                 runningCount.incrementAndGet()
                 try {
                     val result = if (downloadSpeed) {
-                        if (autoDownload && (startTcping(guid) < 0 || !scope.isActive || startRealPing(guid) < 0)) -1L
-                        else DownloadSpeedProbe.measure(context, guid) { scope.isActive }
+                        fun stage(name: String, percent: Int = 0) {
+                            if (scope.isActive) onEvent(RealPingEvent.Progress("probe|$guid|$name|$percent"))
+                        }
+                        val tcpOk = if (autoDownload) { stage("TCP"); startTcping(guid) >= 0 } else true
+                        val delayOk = if (autoDownload && tcpOk && scope.isActive) { stage("Real Delay"); startRealPing(guid) >= 0 } else !autoDownload
+                        if (!tcpOk || !delayOk || !scope.isActive) -1L else {
+                            stage("Download")
+                            var last = -1
+                            DownloadSpeedProbe.measure(context, guid, progress = { percent ->
+                                if (percent != last) { last = percent; stage("Download", percent) }
+                            }) { scope.isActive }
+                        }
                     } else if (onlyTcp) startTcping(guid) else startRealPing(guid)
                     if (scope.isActive) {
                         onEvent(RealPingEvent.Result(guid, result))

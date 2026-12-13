@@ -97,7 +97,7 @@ fun SettingsScreen(
 
     var speedMb by rememberMmkvString("speed_test_mb", "5")
     var speedUrl by rememberMmkvString("speed_test_url", "https://speed.cloudflare.com/__down?bytes={bytes}")
-    var speedExpanded by rememberSaveable { mutableStateOf(false) }
+    var speedExpanded by rememberSaveable { mutableStateOf(true) }
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, false)
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, false)
     var appendHttpProxy by rememberMmkvBool(AppConfig.PREF_APPEND_HTTP_PROXY, false)
@@ -227,8 +227,13 @@ fun SettingsScreen(
         ) {
             CollapsiblePreferenceGroupHeader(title = "Download speed test", expanded = speedExpanded, onExpandedChange = { speedExpanded = it })
             if (speedExpanded) {
+                androidx.compose.material3.Card(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Column {
                 SettingsListItem(title = "Test volume", entries = listOf("1 MB", "5 MB", "10 MB", "25 MB", "50 MB"), values = listOf("1", "5", "10", "25", "50"), selectedValue = speedMb, onSelected = { speedMb = it })
                 SettingsEditItem(title = "HTTPS test URL ({bytes} = volume)", value = speedUrl, onValueChanged = { speedUrl = it })
+                androidx.compose.material3.Text("Auto: TCP → Real Delay → Download → Connect", modifier = Modifier.padding(12.dp))
+                }
+                }
             }
             CollapsiblePreferenceGroupHeader(
                 title = stringResource(R.string.title_ui_settings),

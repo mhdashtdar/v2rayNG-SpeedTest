@@ -37,7 +37,10 @@ data class MainUiState(
     val showSpeedResults: Boolean = false,
     val autoConnectGuid: String? = null,
     val speedSort: Boolean = false,
-    val testPending: Set<String> = emptySet()
+    val testPending: Set<String> = emptySet(),
+    val probeProgress: Map<String, Int> = emptyMap(),
+    val probeStage: String = "",
+    val autoMode: Boolean = false
 )
 
 /**
